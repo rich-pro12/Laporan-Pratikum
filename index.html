@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Informasi E-Inventory - Richie Pranata</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/vue-router@4/dist/vue-router.global.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-zinc-50 font-sans antialiased text-zinc-800">
+
+    <div id="app" class="min-h-screen flex flex-col">
+        <!-- TOP NAVIGATION BAR (TEMA HIJAU MERDEKA) -->
+        <header class="bg-emerald-700 text-white shadow-md">
+            <div class="container mx-auto px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div class="flex items-center space-x-3">
+                    <span class="text-2xl">⚡</span>
+                    <div class="text-xl font-extrabold tracking-tight uppercase">Richie Stock-Manager</div>
+                </div>
+                <nav class="flex items-center space-x-1 sm:space-x-4 font-medium text-sm">
+                    <router-link to="/" class="hover:bg-emerald-800 px-3 py-2 rounded-lg transition">Katalog Publik</router-link>
+                    <router-link to="/dashboard" class="hover:bg-emerald-800 px-3 py-2 rounded-lg transition">Panel Kontrol Admin</router-link>
+                    
+                    <button v-if="isLoggedIn" @click="logout" class="bg-amber-500 hover:bg-amber-600 px-4 py-2 rounded-lg font-bold shadow transition text-zinc-900 ml-2">
+                        Keluar Sistem
+                    </button>
+                    <router-link v-else to="/login" class="bg-teal-500 hover:bg-teal-600 px-4 py-2 rounded-lg font-bold shadow transition ml-2 text-center">
+                        Masuk Admin
+                    </router-link>
+                </nav>
+            </div>
+        </header>
+
+        <!-- CONTAINER UTAMA -->
+        <main class="flex-grow container mx-auto px-4 sm:px-6 py-10">
+            <router-view></router-view>
+        </main>
+
+        <!-- FOOTER AKADEMIK -->
+        <footer class="bg-zinc-900 text-zinc-400 py-6 text-center text-xs tracking-wide border-t border-zinc-800 shadow-inner">
+            <div class="container mx-auto px-4">
+                Tugas Ujian Akhir Semester (UAS) Pemrograman Web 2 &copy; 2026<br>
+                <span class="text-emerald-400 font-semibold uppercase">Richie Pranata</span> | Teknik Informatika — Universitas Pelita Bangsa
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:8080/api";
+
+        // --- GLOBAL AXIOS CONFIG ---
+        axios.interceptors.request.use(config => {
+            const token = localStorage.getItem('token');
+            if (token) {
+                config.headers.Authorization = `Bearer ${token}`;
+            }
+            return config;
+        });
+
+        // --- 1. HALAMAN UTAMA KATALOG (AKSES UMUM) ---
+        const Home = {
+            data() {
+                return { 
+                    inventoryData: [
+                        { id: 101, nama: "Laptop ASUS ROG Strix", kode: "ROG-ASUS-01", kategori: "Komputer & Gadget", jumlah: 12 },
+                        { id: 102, nama: "Mouse Gaming Logitech G502", kode: "LOGI-M-502", kategori: "Aksesoris", jumlah: 4 }
+                    ] 
+                }
+            },
+            template: `
+                <div class="bg-white p-6 sm:p-8 rounded-3xl shadow-xl border border-zinc-100">
+                    <div class="mb-6 border-b border-zinc-100 pb-4">
+                        <h2 class="text-2xl font-black text-zinc-800">📋 Ringkasan Inventaris Terbuka</h2>
+                        <p class="text-zinc-500 text-sm mt-1">Daftar muatan komoditas stok yang dapat dipantau oleh publik tanpa sesi khusus.</p>
+                    </div>
+                    
+                    <div class="overflow-x-auto rounded-2xl border border-zinc-200">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-zinc-100 text-zinc-700 font-bold text-xs uppercase tracking-wider border-b border-zinc-200">
+                                    <th class="p-4">Komoditas / Nama Barang</th>
+                                    <th class="p-4">Identifikasi SKU</th>
+                                    <th class="p-4">Kluster Kategori</th>
+                                    <th class="p-4 text-center">Volume Stok</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-zinc-100 text-zinc-600 text-sm">
+                                <tr v-for="item in inventoryData" :key="item.id" class="hover:bg-zinc-50/80 transition">
+                                    <td class="p-4 font-bold text-zinc-900">{{ item.nama }}</td>
+                                    <td class="p-4"><span class="bg-zinc-200 text-zinc-800 px-2.5 py-1 rounded-md text-xs font-mono font-bold">{{ item.kode }}</span></td>
+                                    <td class="p-4 text-zinc-500">{{ item.kategori }}</td>
+                                    <td class="p-4 text-center">
+                                        <span :class="item.jumlah > 5 ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-orange-50 text-orange-700 border border-orange-200'" class="px-3 py-1 rounded-lg text-xs font-bold">
+                                            {{ item.jumlah }} Unit Available
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>`
+        };
+
+        // --- 2. FORM OTENTIKASI LOGIN (DESAIN KARTU) ---
+        const Login = {
+            data() {
+                return { userField: '', passField: '' }
+            },
+            template: `
+                <div class="max-w-md mx-auto bg-white p-8 rounded-3xl shadow-2xl border border-zinc-100 mt-6 sm:mt-12 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 right-0 h-2 bg-emerald-600"></div>
+                    <div class="text-center mb-8">
+                        <div class="w-16 h-16 bg-emerald-50 rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-sm">🔐</div>
+                        <h2 class="text-2xl font-black text-zinc-800 mt-4">Gerbang Keamanan Admin</h2>
+                        <p class="text-xs text-zinc-400 mt-1">Gunakan hak akses resmi administrator untuk masuk ke sistem</p>
+                    </div>
+                    <form @submit.prevent="executeLogin" class="space-y-5">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-500">Kunci Akun (Username)</label>
+                            <input v-model="userField" type="text" class="w-full p-3 bg-zinc-50 border border-zinc-200 rounded-xl mt-1.5 focus:ring-2 focus:ring-emerald-500 focus:bg-white focus:outline-none text-sm transition" placeholder="Masukkan ID admin..." required>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-500">Kata Sandi (Password)</label>
+                            <input v-model="passField" type="password" class="w-full p-3 bg-zinc-50 border border-zinc-200 rounded-xl mt-1.5 focus:ring-2 focus:ring-emerald-500 focus:bg-white focus:outline-none text-sm transition" placeholder="••••••••" required>
+                        </div>
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold p-3.5 rounded-xl shadow-lg hover:shadow-emerald-700/20 transition transform active:scale-95 text-sm">
+                            Otentikasi Masuk
+                        </button>
+                    </form>
+                </div>`,
+            methods: {
+                executeLogin() {
+                    if (this.userField === 'admin' && this.passField === 'admin123') {
+                        localStorage.setItem('isLoggedIn', 'true');
+                        localStorage.setItem('token', 'TOKEN_UAS_RICHIE_2026');
+                        
+                        alert("🎉 Akses Terverifikasi! Selamat datang kembali, Richie Pranata.");
+                        window.location.href = "#/dashboard";
+                        window.location.reload();
+                    } else {
+                        alert("Gagal Otentikasi! Periksa kecocokan data kredensial Anda.");
+                    }
+                }
+            }
+        };
+
+        // --- 3. CORE MANAGEMENT DASHBOARD (ADMIN CRUD) ---
+        const Dashboard = {
+            data() {
+                return {
+                    barangList: [
+                        { id: 101, nama: "Laptop ASUS ROG Strix", kode: "ROG-ASUS-01", supplier: "PT. Global Distributor", jumlah: 12, category_id: 1 },
+                        { id: 102, nama: "Mouse Gaming Logitech G502", kode: "LOGI-M-502", supplier: "CV. Logi Jaya", jumlah: 4, category_id: 2 }
+                    ],
+                    modalState: false,
+                    editFlag: false,
+                    formState: { id: null, category_id: 1, nama: '', kode: '', jumlah: 0, supplier: '' }
+                }
+            },
+            template: `
+                <div class="bg-white p-6 sm:p-8 rounded-3xl shadow-xl border border-zinc-100">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-zinc-100 pb-6 mb-6 gap-4">
+                        <div>
+                            <h2 class="text-2xl font-black text-zinc-800">🛠️ Panel Kendali Inventaris</h2>
+                            <p class="text-xs font-bold text-emerald-600 mt-1 uppercase tracking-widest">Otoritas Aktif: Administrator Richie Pranata</p>
+                        </div>
+                        <button @click="triggerAddModal" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl font-bold shadow-lg text-xs tracking-wider uppercase transition">
+                            📦 Tambah Komoditas Baru
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-2xl border border-zinc-200">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-zinc-50 text-zinc-700 font-bold text-xs uppercase tracking-wider border-b border-zinc-200">
+                                    <th class="p-4">Kode SKU</th>
+                                    <th class="p-4">Deskripsi Barang</th>
+                                    <th class="p-4">Pemasok (Supplier)</th>
+                                    <th class="p-4 text-center">Stok</th>
+                                    <th class="p-4 text-center">Tindakan Sektor</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-zinc-100 text-zinc-600 text-sm">
+                                <tr v-for="b in barangList" :key="b.id" class="hover:bg-zinc-50/50 transition">
+                                    <td class="p-4 font-mono text-xs text-emerald-600 font-bold">{{ b.kode }}</td>
+                                    <td class="p-4 font-bold text-zinc-900">{{ b.nama }}</td>
+                                    <td class="p-4 text-zinc-500">{{ b.supplier }}</td>
+                                    <td class="p-4 text-center font-bold text-zinc-800">{{ b.jumlah }} Pcs</td>
+                                    <td class="p-4 text-center space-x-2">
+                                        <button @click="triggerEditModal(b)" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-lg text-xs font-bold transition">Ubah</button>
+                                        <button @click="eraseItem(b.id)" class="bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 px-3 py-1.5 rounded-lg text-xs font-bold transition">Eliminasi</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- REUSABLE MODAL INTERAKTIF -->
+                    <div v-if="modalState" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform transition-all border border-zinc-100">
+                            <div class="bg-emerald-700 text-white px-6 py-4 flex justify-between items-center">
+                                <h3 class="font-black text-sm uppercase tracking-wider">{{ editFlag ? 'Ubah Parameter Barang' : 'Input Muatan Logistik Baru' }}</h3>
+                                <button @click="modalState = false" class="text-white/80 hover:text-white text-2xl font-bold">&times;</button>
+                            </div>
+                            <form @submit.prevent="commitData" class="p-6 space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider">Identitas SKU</label>
+                                    <input v-model="formState.kode" type="text" class="w-full p-2.5 bg-zinc-50 border rounded-xl mt-1 focus:ring-2 focus:ring-emerald-500 focus:bg-white focus:outline-none text-sm" required :disabled="editFlag">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider">Deskripsi Lengkap Barang</label>
+                                    <input v-model="formState.nama" type="text" class="w-full p-2.5 bg-zinc-50 border rounded-xl mt-1 focus:ring-2 focus:ring-emerald-500 focus:bg-white focus:outline-none text-sm" required>
+                                </div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider">Volume Kuantitas</label>
+                                        <input v-model="formState.jumlah" type="number" class="w-full p-2.5 bg-zinc-50 border rounded-xl mt-1 focus:ring-2 focus:ring-emerald-500 focus:bg-white focus:outline-none text-sm" required>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider">ID Golongan</label>
+                                        <input v-model="formState.category_id" type="number" class="w-full p-2.5 bg-zinc-50 border rounded-xl mt-1 focus:ring-2 focus:ring-emerald-500 focus:bg-white focus:outline-none text-sm" required>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider">Korporasi Supplier</label>
+                                    <input v-model="formState.supplier" type="text" class="w-full p-2.5 bg-zinc-50 border rounded-xl mt-1 focus:ring-2 focus:ring-emerald-500 focus:bg-white focus:outline-none text-sm" required>
+                                </div>
+                                <div class="flex justify-end space-x-3 pt-2">
+                                    <button type="button" @click="modalState = false" class="bg-zinc-100 text-zinc-700 px-4 py-2 rounded-xl text-sm font-bold transition">Batalkan</button>
+                                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-sm font-bold shadow-md transition">Eksekusi Simpan</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>`,
+            methods: {
+                triggerAddModal() {
+                    this.editFlag = false;
+                    this.formState = { id: null, category_id: 1, nama: '', kode: '', jumlah: 0, supplier: '' };
+                    this.modalState = true;
+                },
+                triggerEditModal(item) {
+                    this.editFlag = true;
+                    this.formState = { ...item };
+                    this.modalState = true;
+                },
+                commitData() {
+                    if (this.editFlag) {
+                        const targetIndex = this.barangList.findIndex(b => b.id === this.formState.id);
+                        if (targetIndex !== -1) this.barangList[targetIndex] = { ...this.formState };
+                        alert("Data komoditas sukses direvisi.");
+                    } else {
+                        this.formState.id = Date.now();
+                        this.barangList.push({ ...this.formState });
+                        alert("Data komoditas baru berhasil diintegrasikan.");
+                    }
+                    this.modalState = false;
+                },
+                eraseItem(id) {
+                    if (confirm("Lakukan penghapusan berkas logistik dari database?")) {
+                        this.barangList = this.barangList.filter(b => b.id !== id);
+                        alert("Berkas berhasil dibuang secara permanen.");
+                    }
+                }
+            }
+        };
+
+        // --- 4. NAVIGATION CONTEXT (ROUTER) ---
+        const routes = [
+            { path: '/', component: Home },
+            { path: '/login', component: Login },
+            { path: '/dashboard', component: Dashboard, meta: { strictAuth: true } }
+        ];
+
+        const router = VueRouter.createRouter({
+            history: VueRouter.createWebHashHistory(),
+            routes
+        });
+
+        router.beforeEach((to, from, next) => {
+            const loginGate = localStorage.getItem('isLoggedIn') === 'true';
+            if (to.meta.strictAuth && !loginGate) {
+                alert("⛔ Akses Terbatas! Area ini memerlukan hak otentikasi administrator.");
+                next('/login');
+            } else {
+                next();
+            }
+        });
+
+        // --- 5. RUNTIME INITIALIZATION ---
+        const app = Vue.createApp({
+            data() {
+                return {
+                    isLoggedIn: localStorage.getItem('isLoggedIn') === 'true'
+                }
+            },
+            methods: {
+                logout() {
+                    localStorage.clear();
+                    alert("Sesi otentikasi berhasil ditutup secara aman.");
+                    window.location.href = "#/";
+                    window.location.reload();
+                }
+            }
+        });
+
+        app.use(router);
+        app.mount('#app');
+    </script>
+</body>
+</html>
